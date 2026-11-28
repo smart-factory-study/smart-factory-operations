@@ -260,9 +260,16 @@
     });
   }
 
+  // 원본 보기에서 그릴 결함 박스. 불량이고 bbox가 숫자 4개일 때만(원본 픽셀 [x_min, y_min, x_max, y_max])
+  function bboxAttrs(r) {
+    if (r.defect !== true || !Array.isArray(r.bbox) || r.bbox.length !== 4 || !r.bbox.every(isNum)) return "";
+    const label = orDash(r.defect_type) + (isNum(r.confidence) ? " " + r.confidence.toFixed(2) : "");
+    return ' data-bbox="' + esc(r.bbox.join(",")) + '" data-label="' + esc(label) + '"';
+  }
+
   function thumbHTML(r) {
     const img = r.image_path
-      ? '<img loading="lazy" src="' + esc(imageUrl(r.image_path)) + '" alt="' + esc(r.product_id) + '" data-view="' + esc(r.image_path) + '" data-caption="' + esc(r.product_id) + '">'
+      ? '<img loading="lazy" src="' + esc(imageUrl(r.image_path)) + '" alt="' + esc(r.product_id) + '" data-view="' + esc(r.image_path) + '" data-caption="' + esc(r.product_id) + '"' + bboxAttrs(r) + ">"
       : esc(TEXT.imageNone);
     let verdict;
     if (r.defect === true) verdict = '<span class="defect-text">불량</span> · ' + esc(orDash(r.defect_type));
@@ -501,7 +508,11 @@
   // ---------------------------------------------------------------------------
   // 원본 보기
 
-  function openViewer(path, caption) {
+  let viewerMark = null; // { bbox: [x_min, y_min, x_max, y_max], label } — 지금 연 원본의 결함 박스
+
+  function openViewer(path, caption, bbox, label) {
+    clearViewerBox();
+    viewerMark = bbox ? { bbox: bbox.split(",").map(Number), label: label || "" } : null;
     $("viewer-img").src = imageUrl(path);
     setText($("viewer-caption"), caption || path);
     $("viewer").hidden = false;
@@ -509,7 +520,32 @@
 
   function closeViewer() {
     $("viewer").hidden = true;
+    viewerMark = null;
+    clearViewerBox();
     $("viewer-img").removeAttribute("src");
+  }
+
+  function clearViewerBox() {
+    $("viewer-box").hidden = true;
+  }
+
+  // 원본 크기 대비 %로 둔다. 이미지가 창 크기에 따라 줄거나 늘어도 박스가 같이 움직인다.
+  function drawViewerBox() {
+    const img = $("viewer-img");
+    const w = img.naturalWidth;
+    const h = img.naturalHeight;
+    clearViewerBox();
+    if (!viewerMark || !w || !h) return;
+    const [x1, y1, x2, y2] = viewerMark.bbox;
+    if (![x1, y1, x2, y2].every(isNum) || x1 < 0 || y1 < 0 || x2 > w || y2 > h || x1 >= x2 || y1 >= y2) return;
+    const box = $("viewer-box");
+    box.style.left = (x1 / w) * 100 + "%";
+    box.style.top = (y1 / h) * 100 + "%";
+    box.style.width = ((x2 - x1) / w) * 100 + "%";
+    box.style.height = ((y2 - y1) / h) * 100 + "%";
+    box.classList.toggle("label-below", y1 / h < 0.08); // 위쪽 끝이면 라벨을 박스 아래로
+    setText($("viewer-label"), viewerMark.label);
+    box.hidden = false;
   }
 
   function init() {
@@ -518,7 +554,7 @@
     const thumbs = $("q-thumbs");
     thumbs.addEventListener("click", (e) => {
       const t = e.target.closest("[data-view]");
-      if (t) openViewer(t.getAttribute("data-view"), t.getAttribute("data-caption"));
+      if (t) openViewer(t.getAttribute("data-view"), t.getAttribute("data-caption"), t.getAttribute("data-bbox"), t.getAttribute("data-label"));
     });
     // 썸네일 로드 실패 → "이미지 없음" (error는 버블링되지 않아 capture로 받는다)
     thumbs.addEventListener(
@@ -533,7 +569,11 @@
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape") closeViewer();
     });
-    $("viewer-img").addEventListener("error", () => setText($("viewer-caption"), TEXT.imageNone));
+    $("viewer-img").addEventListener("load", drawViewerBox);
+    $("viewer-img").addEventListener("error", () => {
+      clearViewerBox();
+      setText($("viewer-caption"), TEXT.imageNone);
+    });
     window.addEventListener("resize", () => {
       if (lastSnapshot) render(lastSnapshot);
     });

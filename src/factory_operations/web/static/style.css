@@ -91,5 +91,10 @@ td.empty { color: var(--muted); }
 
 .viewer { position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; background: var(--overlay); cursor: zoom-out; padding: 24px; }
 .viewer figure { margin: 0; text-align: center; }
-.viewer img { max-width: 92vw; max-height: 86vh; image-rendering: auto; background: var(--panel); }
+.viewer-stage { position: relative; display: inline-block; vertical-align: top; }
+.viewer img { display: block; max-width: 92vw; max-height: 86vh; image-rendering: auto; background: var(--panel); }
+/* 사진 위라 테마와 무관하게 같은 색을 쓴다 */
+.viewer-box { position: absolute; border: 2px solid #ff4d3a; box-shadow: 0 0 0 1px rgba(0, 0, 0, .55); pointer-events: none; }
+.viewer-label { position: absolute; left: -2px; bottom: 100%; background: #b3362a; color: #fff; font: 600 12px/1.5 var(--sans); padding: 0 6px; white-space: nowrap; }
+.viewer-box.label-below .viewer-label { bottom: auto; top: 100%; }
 .viewer figcaption { color: #eee; margin-top: 8px; }
