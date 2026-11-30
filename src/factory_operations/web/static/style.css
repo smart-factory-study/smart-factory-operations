@@ -91,5 +91,23 @@ td.empty { color: var(--muted); }
 
 .viewer { position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; background: var(--overlay); cursor: zoom-out; padding: 24px; }
 .viewer figure { margin: 0; text-align: center; }
-.viewer img { max-width: 92vw; max-height: 86vh; image-rendering: auto; background: var(--panel); }
+.viewer-stage { position: relative; display: inline-block; vertical-align: top; }
+.viewer img { display: block; max-width: 92vw; max-height: 86vh; image-rendering: auto; background: var(--panel); }
+/* 사진 위라 테마와 무관하게 같은 색을 쓴다 */
+.viewer-box { position: absolute; border: 2px solid #ff4d3a; box-shadow: 0 0 0 1px rgba(0, 0, 0, .55); pointer-events: none; }
+.viewer-label { position: absolute; left: -2px; bottom: 100%; background: #b3362a; color: #fff; font: 600 12px/1.5 var(--sans); padding: 0 6px; white-space: nowrap; }
+.viewer-box.label-below .viewer-label { bottom: auto; top: 100%; }
 .viewer figcaption { color: #eee; margin-top: 8px; }
+
+/* 실시간 AI 검사: 새 불량이 들어오면 테두리를 잠깐 깜빡인다 */
+.live { display: grid; grid-template-columns: 1fr 1fr minmax(220px, .8fr); gap: 16px; align-items: start; }
+@media (max-width: 900px) { .live { grid-template-columns: 1fr; } }
+.live figure { margin: 0; text-align: center; }
+.live-stage { position: relative; display: inline-block; max-width: 100%; background: var(--hair); border-radius: 4px; min-height: 120px; }
+.live-stage img { display: block; max-width: 100%; max-height: 340px; cursor: zoom-in; border-radius: 4px; }
+.live-stage > .note { display: block; padding: 48px 24px; }
+.live-info .kv { margin-bottom: 12px; }
+.live-info .row b { color: var(--critical); }
+#live.flash { animation: live-flash 0.6s ease-in-out 3; }
+@keyframes live-flash { 50% { box-shadow: 0 0 0 4px var(--critical); border-color: var(--critical); } }
+@media (prefers-reduced-motion: reduce) { #live.flash { animation: none; border-color: var(--critical); } }
