@@ -400,6 +400,7 @@
     renderVibration(s);
     renderSpectrum(s);
     renderQuality(s);
+    renderLive(s);
     renderCorrelation(s);
     renderAlarms(s);
     renderControls(s);
@@ -530,22 +531,85 @@
   }
 
   // 원본 크기 대비 %로 둔다. 이미지가 창 크기에 따라 줄거나 늘어도 박스가 같이 움직인다.
-  function drawViewerBox() {
-    const img = $("viewer-img");
+  function placeBox(img, box, labelEl, mark) {
     const w = img.naturalWidth;
     const h = img.naturalHeight;
-    clearViewerBox();
-    if (!viewerMark || !w || !h) return;
-    const [x1, y1, x2, y2] = viewerMark.bbox;
+    box.hidden = true;
+    if (!mark || !w || !h) return;
+    const [x1, y1, x2, y2] = mark.bbox;
     if (![x1, y1, x2, y2].every(isNum) || x1 < 0 || y1 < 0 || x2 > w || y2 > h || x1 >= x2 || y1 >= y2) return;
-    const box = $("viewer-box");
     box.style.left = (x1 / w) * 100 + "%";
     box.style.top = (y1 / h) * 100 + "%";
     box.style.width = ((x2 - x1) / w) * 100 + "%";
     box.style.height = ((y2 - y1) / h) * 100 + "%";
     box.classList.toggle("label-below", y1 / h < 0.08); // 위쪽 끝이면 라벨을 박스 아래로
-    setText($("viewer-label"), viewerMark.label);
+    setText(labelEl, mark.label);
     box.hidden = false;
+  }
+
+  function drawViewerBox() {
+    placeBox($("viewer-img"), $("viewer-box"), $("viewer-label"), viewerMark);
+  }
+
+  // ---------------------------------------------------------------------------
+  // 실시간 AI 검사: 가장 최근 불량을 클릭 없이 크게 보여 준다. 썸네일 목록에서 밀려나도 유지한다.
+
+  let liveRow = null; // 지금 보여 주는 불량 검사 결과
+  const liveSeen = new Set(); // 이 화면을 연 뒤 본 불량 product_id
+  const liveCounts = {};
+
+  function liveMark(r) {
+    const attrs = bboxAttrs(r);
+    if (!attrs) return null;
+    return { bbox: r.bbox.map(Number), label: orDash(r.defect_type) + (isNum(r.confidence) ? " " + r.confidence.toFixed(2) : "") };
+  }
+
+  function renderLive(s) {
+    const defects = (s.inspections || []).filter((r) => r.defect === true);
+    defects.forEach((r) => {
+      if (liveSeen.has(r.product_id)) return;
+      liveSeen.add(r.product_id);
+      const kind = orDash(r.defect_type);
+      liveCounts[kind] = (liveCounts[kind] || 0) + 1;
+    });
+    const latest = defects[0];
+    if (!latest || (liveRow && liveRow.product_id === latest.product_id)) return;
+    const first = liveRow === null;
+    liveRow = latest;
+    $("live-empty").hidden = true;
+    $("live-body").hidden = false;
+    setText($("live-title"), "불량 · " + orDash(latest.defect_type));
+    setText($("live-product"), latest.product_id);
+    setText($("live-conf"), isNum(latest.confidence) ? latest.confidence.toFixed(4) : "—");
+    setText($("live-time"), hms(latest.timestamp));
+    setText($("live-source"), latest.judgement_source === "PASS_THROUGH" ? TEXT.passThrough : orDash(latest.judgement_source));
+    setHTML(
+      $("live-counts"),
+      Object.keys(liveCounts)
+        .sort()
+        .map((k) => "<span>" + esc(k) + " <b>" + liveCounts[k] + "</b></span>")
+        .join("")
+    );
+    $("live-box").hidden = true;
+    const img = $("live-img");
+    if (latest.image_path) {
+      img.setAttribute("data-view", latest.image_path);
+      img.src = imageUrl(latest.image_path);
+    } else img.removeAttribute("src");
+    const cam = $("live-cam");
+    cam.hidden = !latest.gradcam_path;
+    $("live-cam-none").hidden = !!latest.gradcam_path;
+    if (latest.gradcam_path) {
+      cam.setAttribute("data-view", latest.gradcam_path);
+      cam.src = imageUrl(latest.gradcam_path);
+    } else cam.removeAttribute("src");
+    if (!first) {
+      // 애니메이션을 처음부터 다시 돌린다
+      const panel = $("live");
+      panel.classList.remove("flash");
+      void panel.offsetWidth;
+      panel.classList.add("flash");
+    }
   }
 
   function init() {
@@ -565,6 +629,15 @@
       },
       true
     );
+    $("live-img").addEventListener("load", () => placeBox($("live-img"), $("live-box"), $("live-label"), liveRow && liveMark(liveRow)));
+    $("live-body").addEventListener("click", (e) => {
+      const t = e.target.closest("img[data-view]");
+      if (t && liveRow) {
+        const isCam = t.id === "live-cam";
+        const mark = isCam ? null : liveMark(liveRow);
+        openViewer(t.getAttribute("data-view"), liveRow.product_id + (isCam ? " Grad-CAM" : ""), mark && mark.bbox.join(","), mark && mark.label);
+      }
+    });
     $("viewer").addEventListener("click", closeViewer);
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape") closeViewer();

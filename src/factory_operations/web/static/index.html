@@ -51,6 +51,32 @@
       <div class="note">선: HI(파랑), Anomaly Score ×100(회색) · 가로선 HI 80 / 60 / 40 · 최근 120초</div>
     </section>
 
+    <section id="live" class="w12">
+      <h2>실시간 AI 검사</h2>
+      <div id="live-empty" class="note">결함 검출 대기 중 — 불량이 검출되면 원본·bbox와 Grad-CAM을 이곳에 크게 표시합니다</div>
+      <div id="live-body" class="live" hidden>
+        <figure>
+          <div class="live-stage"><img id="live-img" alt="검출 원본"><div id="live-box" class="viewer-box" hidden><span id="live-label" class="viewer-label"></span></div></div>
+          <figcaption class="note">원본 · AI 검출 위치</figcaption>
+        </figure>
+        <figure>
+          <div class="live-stage"><img id="live-cam" alt="Grad-CAM"><span id="live-cam-none" class="note" hidden>Grad-CAM 없음</span></div>
+          <figcaption class="note">Grad-CAM · AI가 판단에 사용한 영역(빨강)</figcaption>
+        </figure>
+        <div class="live-info">
+          <div id="live-title" class="big defect-text">—</div>
+          <dl class="kv">
+            <dt>제품</dt><dd id="live-product">—</dd>
+            <dt>Confidence</dt><dd id="live-conf">—</dd>
+            <dt>검출 시각</dt><dd id="live-time">—</dd>
+            <dt>판정</dt><dd id="live-source">—</dd>
+          </dl>
+          <div class="note">이 화면을 연 뒤 검출한 불량</div>
+          <div id="live-counts" class="row"></div>
+        </div>
+      </div>
+    </section>
+
     <section id="vibration" class="w6">
       <h2>실시간 진동 · 최근 1초</h2>
       <div id="vibration-note" class="note warn"></div>
